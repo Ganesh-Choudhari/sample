@@ -122,15 +122,14 @@ from uuid import UUID,uuid4
 from pydantic import BaseModel, Field
 import time
 class GoodExample(BaseModel):
-    created_at : datetime = Field(default_factory=lambda : datetime.now(UTC))
+    created_at : datetime = Field(default_factory = lambda : datetime.now(UTC))
     request_id : UUID = Field(default_factory=uuid4)
 
 g1 = GoodExample()
-#time.sleep(30)
-g2 = GoodExample()
 
 print(g1)
-print(g2)
+
 
 
 print("**--** " * 15)
+
