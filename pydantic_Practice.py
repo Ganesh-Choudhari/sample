@@ -366,6 +366,17 @@ print(p)
 #   model_dump()
 # Write a comment explaining what repr=False changes and what it does not.
 # TODO: Write your code below.
+print()
+from pydantic import BaseModel,Field
+
+class APIConfig(BaseModel):
+    app_name : str
+    secret_key : str = Field(repr = False)
+
+a = APIConfig(app_name = "playapi", secret_key = "kick")
+print(a)
+print(a.secret_key)
+print(a.model_dump())
 
 
 # Q17. Exclude a Field from Serialization
@@ -376,6 +387,17 @@ print(p)
 # Print the object, access_token, model_dump(), and model_dump_json().
 # Explain in a comment why exclude=True is not the same as repr=False.
 # TODO: Write your code below.
+print()
+from pydantic import BaseModel,Field
+
+class LoginResponse(BaseModel):
+    username : str
+    access_token : str = Field(exclude = True)
+    email : str
+
+l = LoginResponse(username = "ganesh", access_token = "twenty", email = "grc")
+print(l)
+print(l.model_dump())
 
 
 # Q18. Frozen Field
@@ -386,6 +408,22 @@ print(p)
 # Catch and display the resulting exception.
 # Also try changing balance and observe the difference.
 # TODO: Write your code below.
+print()
+
+from pydantic import BaseModel,Field,ValidationError
+
+class Accound(BaseModel):
+    account_id : int = Field(frozen = True)
+    balance : float 
+
+try:
+    a = Accound(account_id = 101, balance = 102.2)
+    #a.account_id = 105
+    print(a.model_dump())
+except ValidationError as e:
+    for err in e.errors():
+        print(f"{err['msg']} , {err['loc']}")
+
 
 
 # Q19. Validate Default Values
@@ -395,6 +433,16 @@ print(p)
 # Create an object without passing port and inspect its type.
 # Then change the default port to an invalid value and observe the error.
 # TODO: Write your code below.
+print()
+
+from pydantic import BaseModel, Field, ValidationError
+
+class Server(BaseModel):
+    port : int = Field(default = "8000", validate_default = True)
+    server_name : str = "localhost"
+
+s = Server()
+print(s)
 
 
 # Q20. Error Analysis with Multiple Constraints
@@ -406,7 +454,24 @@ print(p)
 # Test an input that breaks at least three rules.
 # Print the total error count and each error's field, type, and message.
 # TODO: Write your code below.
+print()
 
+from pydantic import BaseModel,Field,ValidationError,StringConstraints
+from typing import Annotated
+
+user = Annotated[str, StringConstraints(strip_whitespace = True, to_upper = True, min_length = 3, max_length = 15)]
+
+class Registration(BaseModel):
+    username : user
+    age : int = Field(ge = 18, le = 60)
+    email : str
+    password : str = Field(min_length = 8)
+try:
+    r = Registration(username = "   Ganesh   ", age = 22, email = "grchoudhari1404@gmail.com", password = "1234@@abc")
+    print(r)
+except ValidationError as e:
+    for err in e.errors():
+        print(f"{err['loc']} , {err['msg']}")
 
 # ============================================================
 # HARD LEVEL — QUESTIONS 21 TO 25
@@ -422,7 +487,26 @@ print(p)
 #   budget: Decimal, positive, max_digits=8, decimal_places=2
 # Test one valid input and at least four invalid inputs.
 # TODO: Write your code below.
+print()
 
+from pydantic import BaseModel,ValidationError,Field,StringConstraints
+from typing import Annotated
+from decimal import Decimal
+
+model_value = Annotated[str, StringConstraints(strip_whitespace = True, min_length = 3)]
+class MLTraining(BaseModel):
+    model_name : model_value
+    version : int = Field(default = 1, gt = 0)
+    learning_rate : float = Field(gt = 0, le = 1, allow_inf_nan = True)
+    batch_size : int = Field(ge = 0, multiple_of = 8)
+    budget : Decimal = Field(ge = 0, max_digits = 8, decimal_places = 2)
+
+try:
+    m = MLTraining(model_name = "  ganesh  ", version = 555, learning_rate = 0.55, batch_size = 16, budget = 123.88)
+    print(m)
+except ValidationError as e:
+    for err in e.errors():
+        print(f"{err['loc']}, {err['msg']}")
 
 # Q22. Dynamic Default Based on Earlier Fields
 # Create a ModelMetadata model with:
@@ -432,6 +516,16 @@ print(p)
 #              earlier fields, in the format "model_name:version"
 # Create objects with default and custom versions.
 # TODO: Write your code below.
+print()
+from pydantic import BaseModel,Field
+
+class ModelMetadata(BaseModel):
+    model_name : str
+    version : int = 1
+    full_name : str = Field(default_factory = lambda data : f"{data['model_name']}:{data['version']}")
+
+m = ModelMetadata(model_name = "abc", version = 5)
+print(m)
 
 
 # Q23. Fresh UUID and Timestamp for Every Object
@@ -441,7 +535,20 @@ print(p)
 #   job_name: str
 # Create two objects and verify that their UUIDs and timestamps differ.
 # TODO: Write your code below.
+print()
+from pydantic import BaseModel,Field
+from uuid import UUID, uuid4
+from datetime import datetime,UTC
+class Job(BaseModel):
+    job_id : UUID = Field(default_factory = uuid4)
+    created_at : datetime = Field(default_factory = lambda : datetime.now(UTC))
+    job_name : str
 
+j = Job(job_name = "da")
+j1 = Job(job_name = "db")
+
+print(j)
+print(j1)
 
 # Q24. Nested List Validation and Hidden Internal Data
 # Create an Experiment model with:
@@ -452,7 +559,21 @@ print(p)
 # Require scores to contain 2 to 8 values.
 # Test valid and invalid data. Print the object and model_dump().
 # TODO: Write your code below.
+print()
 
+from pydantic import BaseModel,Field,PositiveInt,StringConstraints
+from typing import Annotated
+
+value = Annotated[float,Field(ge = 0, le = 1)]
+class Experiment(BaseModel):
+    experiment_id : PositiveInt
+    scores : list[float] = Field(max_length = 8, min_length = 2)
+    internal_vectors : list[float] = Field(repr = False)
+    private_notes : str = Field(exclude = True)
+
+e1 = Experiment(experiment_id = 101, scores = [0.1,0.2,0.3,0.4], internal_vectors = [1.2,2.3,3.4], private_notes = "xyz")
+print(e1)
+print(e1.model_dump())
 
 # Q25. Full Validation Challenge
 # Create an EmployeeRecord model with:
@@ -470,7 +591,31 @@ print(p)
 #   c) model_dump() output
 #   d) whether two records receive different UUIDs
 # TODO: Write your code below.
+print()
+from pydantic import BaseModel,Field,PositiveInt,StringConstraints
+from decimal import Decimal
+from uuid import UUID,uuid4
 
+name_val = Annotated[str,StringConstraints(strip_whitespace = True, to_upper= True, max_length = 40, min_length = 2)]
+email_val = Annotated[str,StringConstraints(pattern = r'^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}$')]
+
+class EmployeeRecord(BaseModel):
+    employee_id : PositiveInt 
+    name : name_val
+    email : email_val
+    experience : float = Field(ge = 0, le = 40)
+    salary : Decimal = Field(gt = 0, max_digits = 9, decimal_places = 2)
+    department : str = 'GENERAL'
+    api_secret : str = Field(exclude = True)
+    record_id : UUID = Field(default_factory = uuid4)
+# a) valid employee data
+e1 = EmployeeRecord(employee_id = 105, name = "   Ganesh", email = "grc123@gmail.com", experience = 2.2, salary = 500000.50, api_secret = "AABBCC")
+print(e1)
+#b) invalid employee data
+#e2 = EmployeeRecord(employee_id = 105, name = "   Ganesh", email = "grc123@gmail.com", experience = 2.2, salary = 500000000.50, api_secret = "AABBCC")
+#print(e2)
+#c) model_dump() output
+print(e1.model_dump())
 
 # ============================================================
 # COMPANY / REAL-WORLD SCENARIOS — QUESTIONS 26 TO 30
@@ -493,13 +638,38 @@ print(p)
 #   temporary_password: excluded from serialization
 #   created_at: current UTC datetime generated separately for each object
 #
-# Requirements:
+# Requirements:n
 #   1. Test a valid employee.
 #   2. Test invalid age, salary, and email.
 #   3. Print validation errors clearly.
 #   4. Show model_dump() and confirm the temporary password is absent.
 # TODO: Write your code below.
+print()
+from pydantic import BaseModel,PositiveInt,Field
+from typing import Literal
+from decimal import Decimal
+from datetime import datetime,UTC
 
+full_name_val = Annotated[str, StringConstraints(strip_whitespace = True, max_length = 50, min_length = 3)]
+eemail_val = Annotated[str,StringConstraints(pattern = r'^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}$')]
+
+class EmployeeOnboarding(BaseModel):
+    employee_id : PositiveInt
+    full_name : full_name_val
+    email : eemail_val
+    age : int = Field(ge = 18, le = 60)
+    department : Literal["IT","HR","FINANCE","SALES"]
+    joining_salary : Decimal = Field(gt = 0, max_digits = 9, decimal_places = 2)
+    temporary_password : str = Field(exclude = True)
+    created_at : datetime = Field(default_factory = lambda : datetime.now(UTC))
+
+try:
+    e = EmployeeOnboarding(employee_id = 55, full_name = "   Ganesh Ramdas Choudhari", email = "grc556@gmail.com", age = 22, department = "IT", joining_salary = 55.66, temporary_password = "1234")
+    print(e)
+    print(e.model_dump())
+except ValidationError as e:
+    for err in e.errors():
+        print(f"{err['loc']} , {err['msg']}")
 
 # Q27. E-commerce Company — Product Inventory API
 # Scenario:
@@ -519,7 +689,38 @@ print(p)
 #   2. Test a product with invalid price, discount, and stock.
 #   3. Print the product and its model_dump().
 # TODO: Write your code below.
+print()
+from pydantic import BaseModel,PositiveInt,Field,StringConstraints
+from typing import Annotated
+from decimal import Decimal
 
+product_name_value = Annotated[str,StringConstraints(strip_whitespace = True, max_length = 60, min_length = 3)]
+class InventoryProdcut(BaseModel):
+    product_id : PositiveInt
+    product_name : product_name_value
+    price : Decimal = Field(gt = 0, max_digits = 10, decimal_places = 2)
+    discount_percent : float = Field(ge = 0, le = 80)
+    stock_quantity : int = Field(ge = 0)
+    tags : list[str] = Field(default_factory = list, max_length = 8)
+    supplier_api_key : str = Field(exclude = True)
+
+#   1. Create two products without tags and prove their lists are independent.
+i1 = InventoryProdcut(product_id = 105, product_name = "Oreo", price = 5.50, discount_percent = 70, stock_quantity = 50, supplier_api_key = "ab123")
+print(i1)
+
+i2 = InventoryProdcut(product_id = 15, product_name = "Dark Fantasy", price = 10.50, discount_percent = 20, stock_quantity = 500, supplier_api_key = "ab123")
+print(i2)
+
+#   2. Test a product with invalid price, discount, and stock.
+try:
+    i3 = InventoryProdcut(product_id = 15, product_name = "Dark Fantasy", price = 10.500, discount_percent = 200, stock_quantity = -5, supplier_api_key = "ab123")
+    print(i3)
+except ValidationError as e:
+    for err in e.errors():
+        print(f"{err['loc']} , {err['msg']}")
+
+#   3. Print the product and its model_dump().
+print(i1.model_dump())
 
 # Q28. FinTech Company — Payment Request Validation
 # Scenario:
@@ -541,6 +742,36 @@ print(p)
 #   3. Catch ValidationError and print all error details.
 #   4. Verify card_secret does not appear in model_dump().
 # TODO: Write your code below.
+print()
+
+from pydantic import BaseModel,PositiveInt,Field,StringConstraints
+from uuid import UUID, uuid4
+from decimal import Decimal
+from datetime import datetime,UTC
+from typing import Literal
+
+currency_val = Annotated[str,StringConstraints(to_upper = True, max_length = 3)]
+idempotency_key_val = Annotated[str,StringConstraints(strip_whitespace = True, max_length = 50, min_length = 5)]
+
+class PaymentRequest(BaseModel):
+    transaction_id : UUID = Field(default_factory = uuid4)
+    customer_id : PositiveInt
+    amount : Decimal = Field(gt = 0, max_digits = 10, decimal_places = 2)
+    currency : currency_val
+    payment_method : Literal["CARD","UPI","NETBANKING"]
+    idempotency_key : idempotency_key_val
+    card_secret : str = Field(exclude = True)
+    created_at : datetime = Field(default_factory = lambda : datetime.now(UTC))
+
+#   1. Test valid CARD and UPI requests.
+p1 = PaymentRequest(customer_id = 101, amount = 500.50, currency = "inr", payment_method = "CARD", idempotency_key = "A@B#CC", card_secret = "2004")
+print(p1)
+#   2. Test invalid amount, currency, and payment method.
+p2 = PaymentRequest(customer_id = 101, amount = 500.50, currency = "inr", payment_method = "CARD", idempotency_key = "A@B#CC", card_secret = "2004")
+print(p2)
+
+#   3. Catch ValidationError and print all error details.
+#   4. Verify card_secret does not appear in model_dump().
 
 
 # Q29. AI/ML Company — Model Training Job API
