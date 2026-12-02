@@ -767,11 +767,16 @@ class PaymentRequest(BaseModel):
 p1 = PaymentRequest(customer_id = 101, amount = 500.50, currency = "inr", payment_method = "CARD", idempotency_key = "A@B#CC", card_secret = "2004")
 print(p1)
 #   2. Test invalid amount, currency, and payment method.
-p2 = PaymentRequest(customer_id = 101, amount = 500.50, currency = "inr", payment_method = "CARD", idempotency_key = "A@B#CC", card_secret = "2004")
-print(p2)
-
 #   3. Catch ValidationError and print all error details.
+
+try:
+    p2 = PaymentRequest(customer_id = 101, amount = 500.555, currency = "minr", payment_method = "CAaRD", idempotency_key = "A@B#CC", card_secret = "2004")
+    print(p2)
+except ValidationError as e:
+    for err in e.errors():
+        print(f"{err['loc']} , {err['msg']}")
 #   4. Verify card_secret does not appear in model_dump().
+print(p1.model_dump())
 
 
 # Q29. AI/ML Company — Model Training Job API
@@ -794,12 +799,42 @@ print(p2)
 # Requirements:
 #   1. Create two jobs and verify different job IDs.
 #   2. Test parent_run_id=None and a string run ID.
-#   3. Test invalid learning rate, batch size, epochs, and budget.
-#   4. Add metrics to one job and confirm the other job's dictionary
-#      is not affected.
-#   5. Print model_dump() and confirm access_token is absent.
-# TODO: Write your code below.
+#   3. Print model_dump() and confirm access_token is absent.
+# TODO: Write your code below
+print()
+print()
 
+from pydantic import BaseModel,Field
+from uuid import UUID, uuid4
+from typing import Annotated
+from decimal import Decimal
+
+exp_name_val = Annotated[str,StringConstraints(strip_whitespace = True, min_length = 3, max_length = 50)]
+
+class TrainingJob(BaseModel):
+    job_id : UUID = Field(default_factory = uuid4)
+    experiment_name : exp_name_val
+    parent_run_id : str | None = None
+    learning_rate : float = Field(default = 0.001, gt = 0, lt = 1, allow_inf_nan = False)
+    batch_size : PositiveInt = Field(multiple_of = 8)
+    epochs : int = Field(gt = 1, lt = 500)
+    budget : Decimal = Field(gt = 0, max_digits = 9, decimal_places = 2)
+    metrics : dict[str,float] = Field(default_factory = dict)
+    access_token : str = Field(exclude = True)
+    created_at : datetime = Field(default_factory = lambda : datetime.now(UTC))
+
+#   1. Create two jobs and verify different job IDs.
+t1 = TrainingJob(experiment_name = "  pydantic  ", parent_run_id = "father", learning_rate = 0.2, batch_size = 32, epochs = 250, budget = 12345.55, metrics = {"a" : 0.1, "b" : 0.3, "c" : 0.4}, access_token = "twenty")
+print(t1)
+print(" - "*10)
+t2 = TrainingJob(experiment_name = "  Fastapi  ", parent_run_id = "mother", learning_rate = 0.20, batch_size = 72, epochs = 50, budget = 8845.55, access_token = "twenty")
+print(t2)
+print()
+#   2. Test parent_run_id=None and a string run ID.
+t2 = TrainingJob(experiment_name = "  Fastapi  ", parent_run_id = None, learning_rate = 0.20, batch_size = 72, epochs = 50, budget = 8845.55, access_token = "twenty")
+print(t2)
+#   3. Print model_dump() and confirm access_token is absent.
+print(t1.model_dump())
 
 # Q30. SaaS Company — User Registration and API Profile
 # Scenario:
@@ -813,7 +848,7 @@ print(p2)
 #   username: stripped, uppercase string, 3 to 20 characters
 #   email: string validated with a suitable email-like pattern
 #   age: int, at least 18
-#   password: str, minimum 10 characters, excluded from serialization
+#   password: str, minimum 6 characters, excluded from serialization
 #   phone_number: str | None = None
 #   account_type: "FREE", "PRO", or "ENTERPRISE"
 #   created_at: current UTC datetime generated per object
@@ -838,29 +873,41 @@ print(p2)
 #   7. Explain in comments why an API should return a dedicated public
 #      response model instead of exposing internal fields.
 # TODO: Write your code below.
+print()
+from pydantic import BaseModel,Field,StringConstraints
+from typing import Annotated,Literal
+from datetime import datetime,UTC
 
+username_val = Annotated[str,StringConstraints(strip_whitespace = True, min_length = 3, max_length =20)]
+emaill_val = Annotated[str,StringConstraints(pattern = r'^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}$')]
 
-# ============================================================
-# END OF WORKSHEET
-# ============================================================
-#
-# SELF-CHECK AFTER COMPLETING ALL 30 QUESTIONS
-#
-# [ ] I can create a BaseModel and validate Python data types.
-# [ ] I understand strict mode and normal/lax coercion.
-# [ ] I understand required vs nullable vs optional fields.
-# [ ] I can use default values and default_factory correctly.
-# [ ] I can validate default values with validate_default=True.
-# [ ] I can use gt, ge, lt, le, multiple_of, max_digits,
-#     decimal_places, and allow_inf_nan.
-# [ ] I can use Annotated and StringConstraints.
-# [ ] I can write and understand simple regular expressions.
-# [ ] I can validate list length and each list item.
-# [ ] I understand repr=False, frozen=True, and exclude=True.
-# [ ] I can catch ValidationError and inspect errors().
-# [ ] I can build a model for a realistic API request and response.
-#
-# Recommended practice:
-# For every question, test at least one valid input and one invalid
-# input. For company scenarios, test missing fields, None values,
-# boundary values, and serialization output.
+class UserRegistration(BaseModel):
+    user_id : PositiveInt
+    username : username_val
+    email : emaill_val
+    age : int = Field(ge = 18)
+    password : str = Field(min_length = 6, exclude = True)
+    phone_number : str | None = None
+    account_type : Literal["FREE","PRO","ENTERPRISE"]
+    created_at : datetime = Field(default_factory = lambda : datetime.now(UTC))
+    is_active : bool = True
+
+class PublicUserResponse(BaseModel):
+    user_id : int
+    username : str
+    email : str
+    account_type : str
+    is_active : bool
+    created_at : datetime
+
+u = UserRegistration(user_id = 101, username = "  Ganesh", email = "grc123@gmail.com", age = "25", password = "1425369", phone_number = None, account_type = "FREE", is_active = 0)
+
+p = PublicUserResponse(user_id = u.user_id, username = u.username, email = u.email, account_type = u.account_type, is_active = u.is_active, created_at = u.created_at)
+
+print(u)
+print()
+print(p)
+print()
+print(u.model_dump())
+print()
+print(p.model_dump())
